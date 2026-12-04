@@ -7,6 +7,7 @@ import sys
 from datetime import date
 from make_cv.stringprotect import abbreviate_name
 from faculty_folder import display_labels
+from merge_df import normalize_section_column
 
 def main(argv,FacultyNames,years):
 
@@ -14,6 +15,7 @@ def main(argv,FacultyNames,years):
 	try:
 		#df = pd.read_excel(source,sheet_name="Data")
 		df = pd.read_excel(source,dtype={'course_section': str})
+		normalize_section_column(df)
 	except OSError:
 		print("Could not open/read file: " + source)
 		return(pd.DataFrame())
@@ -33,7 +35,7 @@ def main(argv,FacultyNames,years):
 	df = df[~df['component'].isin(['DIS','IND','PRO','RSC','TUT','THE'])]
 
 	# Merge distance sections with section 01
-	df['course_section'] = df['course_section'].apply(lambda x: x.replace('D','0')[0:2])
+	df['course_section'] = df['course_section'].fillna('').apply(lambda x: x.replace('D','0')[0:2])
 	df.fillna(value={'enrollment':0},inplace=True)
 	
 	if df.empty:

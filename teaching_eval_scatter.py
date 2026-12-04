@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from make_cv.copy_with_timestamp import copy_with_timestamp
-from merge_df import merge_and_dedup
+from merge_df import merge_and_dedup, normalize_section_column, format_column_as_text
 
 facultyFolder = sys.argv[2]
 source = sys.argv[1]
@@ -43,6 +43,7 @@ except Exception:
 	print("Error: unexpected columns in source file; column assignment failed")
 	sys.exit(2)
 
+normalize_section_column(df)  # course_section as text, e.g. "01"
 df["combined_num_sec"] = df["combined_num_sec"].fillna(df["num_sec"])
 df["combined_course_num"] = df["combined_num_sec"].apply(lambda x: re.sub(r'-[^/]+','', x))  # Normalize whitespace and suffixes
 df.drop(columns=['question_text','INSTR_NA','num_sec'], inplace=True)
@@ -91,14 +92,17 @@ for faculty_dir in faculty_path.iterdir():
 			if destination.is_file():
 				backup_path = faculty_dir / backup_dir
 				copy_with_timestamp(destination, str(backup_path))
-				existing_data = pd.read_excel(destination, sheet_name="Data")
+				existing_data = pd.read_excel(destination, sheet_name="Data", dtype={"course_section": str})
+				normalize_section_column(existing_data)
 				result = merge_and_dedup([table, existing_data], keep_only_first_cols=False, ignore_cols=[col for col in table.columns if col.startswith("count_") or col.startswith("mean_")])
 				with pd.ExcelWriter(destination, engine="openpyxl", mode="w") as writer:
 					result.to_excel(writer, sheet_name="Data", index=False)
+					format_column_as_text(writer.sheets["Data"], result)
 				print(f'Appended {result.shape[0] - existing_data.shape[0]} entries')
 			else:
 				with pd.ExcelWriter(destination, engine="openpyxl", mode="w") as writer:
 					table.to_excel(writer, sheet_name="Data", index=False)
+					format_column_as_text(writer.sheets["Data"], table)
 				print(f'New {entries.shape[0]} entries')
 		else:
 			print(' (no matching entries in source file)')

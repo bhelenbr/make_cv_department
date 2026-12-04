@@ -4,7 +4,7 @@ import os
 import sys
 import pandas as pd
 from pathlib import Path
-from merge_df import merge_and_dedup
+from merge_df import merge_and_dedup, normalize_section_column
 
 if len(sys.argv) < 2:
     print("Usage: teaching_eval_gather.py <faculty_root>")
@@ -20,8 +20,9 @@ for FacultyName in os.listdir(file_source):
         path = Path(file_source) / FacultyName / subfolder / file_name
         if path.is_file():
             try:
-                df = pd.read_excel(path, sheet_name='Data') if 'Data' in pd.ExcelFile(path).sheet_names else pd.read_excel(path)
-                df = df.copy()
+                sheet = 'Data' if 'Data' in pd.ExcelFile(path).sheet_names else 0
+                df = pd.read_excel(path, sheet_name=sheet, dtype={'course_section': str})
+                df = normalize_section_column(df.copy())
                 df["FacultyName"] = FacultyName
                 collected.append(df)
             except Exception as e:

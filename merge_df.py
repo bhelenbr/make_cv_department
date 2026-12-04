@@ -1,4 +1,39 @@
+import re
 import pandas as pd
+
+
+def normalize_section(value):
+    """Course section as text: '01', '82', 'D1', ...
+
+    Excel and pandas sometimes turn a section like '01' into the number 1
+    (or 1.0), which then fails to match the text '01' when checking for
+    duplicates. Strip spaces, drop a trailing '.0' and pad all-digit
+    sections back to two digits. Missing values stay missing.
+    """
+    if value is None or (not isinstance(value, str) and pd.isna(value)):
+        return value
+    s = re.sub(r"\.0+$", "", str(value).strip())
+    if s.isdigit():
+        s = s.zfill(2)
+    return s
+
+
+def normalize_section_column(df, col="course_section"):
+    """Normalize df[col] in place with normalize_section (if the column exists)."""
+    if df is not None and col in df.columns:
+        df[col] = df[col].map(normalize_section).astype(object)
+    return df
+
+
+def format_column_as_text(worksheet, df, col="course_section"):
+    """Give an openpyxl worksheet column (written from df) the Text format '@'
+    so Excel keeps entries like '01' as text when someone edits them."""
+    if col not in df.columns:
+        return
+    from openpyxl.utils import get_column_letter
+    letter = get_column_letter(list(df.columns).index(col) + 1)
+    for cell in worksheet[letter]:
+        cell.number_format = "@"
 
 # This to allow people to modify the Sponsor or Title for better formatting etc...
 def merge_keep_old_columns(df_new, df_old, cols_from_old=[]):

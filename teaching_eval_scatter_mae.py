@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from make_cv.stringprotect import abbreviate_name
 from make_cv.copy_with_timestamp import copy_with_timestamp
-from merge_df import merge_and_dedup
+from merge_df import merge_and_dedup, normalize_section_column, format_column_as_text
 
 facultyFolder = sys.argv[2]
 source = sys.argv[1]
@@ -20,7 +20,7 @@ emplid_file = Path("make_cv") / "PersonalData" / "personal_data.txt"
 backup_dir = Path("make_cv") / "Backups"
 
 
-df = pd.read_excel(source)
+df = pd.read_excel(source, dtype={"Catalog": str, "Section": str})
 
 # Teaching evaluation data has the following columns:
 # "Term", "Description", "School", "Descr2", "Catalog", "Section", "Component", "Mode", "Descr 3", "LN,FN", "ID", "Ct Evals", "Tot Enrl", "Participant", "Number", "A1 count", "A1 percent", "A2 count", "A2 percent", "A3 count", "A3 percent", "A4 count", "A4 percent", "A5 count", "A5 percent", "NA count", "NA percent", "Q Mean", "Question", "Class Nbr", "Comb Sects ID", "Descr"
@@ -54,6 +54,7 @@ except Exception:
 	print("Error: unexpected columns in source file; column assignment failed")
 	sys.exit(2)
 
+normalize_section_column(df)  # course_section as text, e.g. "01"
 df["combined_num_sec"] = df["combined_num_sec"].fillna(df["num_sec"])
 df["combined_course_num"] = df["combined_num_sec"].apply(lambda x: re.sub(r'-[^/]+','', x))  # Normalize whitespace and suffixes
 df.drop(columns=['question_text','num_sec'], inplace=True)
@@ -103,12 +104,15 @@ for faculty_dir in faculty_path.iterdir():
 			if destination.is_file():
 				backup_path = faculty_dir / backup_dir
 				copy_with_timestamp(destination, str(backup_path))
-				existing_data = pd.read_excel(destination, sheet_name="Data")
+				existing_data = pd.read_excel(destination, sheet_name="Data", dtype={"course_section": str})
+				normalize_section_column(existing_data)
 				result = merge_and_dedup([table, existing_data], keep_only_first_cols=True, ignore_cols=[col for col in table.columns if col.startswith("count_") or col.startswith("mean_")])
 				with pd.ExcelWriter(destination, engine="openpyxl", mode="w") as writer:
 					result.to_excel(writer, sheet_name="Data", index=False)
+					format_column_as_text(writer.sheets["Data"], result)
 				print(f'Appended {result.shape[0] - existing_data.shape[0]} entries')
 			else:
 				with pd.ExcelWriter(destination, engine="openpyxl", mode="w") as writer:
 					table.to_excel(writer, sheet_name="Data", index=False)
+					format_column_as_text(writer.sheets["Data"], table)
 				print(f'New {entries.shape[0]} entries')
