@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from make_cv.copy_with_timestamp import copy_with_timestamp
-from merge_df import merge_and_dedup, normalize_section_column, format_column_as_text
+from merge_df import merge_and_dedup, normalize_section_column, format_column_as_text, mark_existing_status, finish_status, STATUS_COL
 
 facultyFolder = sys.argv[2]
 source = sys.argv[1]
@@ -94,12 +94,14 @@ for faculty_dir in faculty_path.iterdir():
 				copy_with_timestamp(destination, str(backup_path))
 				existing_data = pd.read_excel(destination, sheet_name="Data", dtype={"course_section": str})
 				normalize_section_column(existing_data)
-				result = merge_and_dedup([table, existing_data], keep_only_first_cols=False, ignore_cols=[col for col in table.columns if col.startswith("count_") or col.startswith("mean_")])
+				mark_existing_status(existing_data)
+				result = merge_and_dedup([table, existing_data], status_col=STATUS_COL, keep_only_first_cols=False, ignore_cols=[col for col in table.columns if col.startswith("count_") or col.startswith("mean_")])
 				with pd.ExcelWriter(destination, engine="openpyxl", mode="w") as writer:
 					result.to_excel(writer, sheet_name="Data", index=False)
 					format_column_as_text(writer.sheets["Data"], result)
 				print(f'Appended {result.shape[0] - existing_data.shape[0]} entries')
 			else:
+				table = finish_status(table)
 				with pd.ExcelWriter(destination, engine="openpyxl", mode="w") as writer:
 					table.to_excel(writer, sheet_name="Data", index=False)
 					format_column_as_text(writer.sheets["Data"], table)

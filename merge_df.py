@@ -35,6 +35,38 @@ def format_column_as_text(worksheet, df, col="course_section"):
     for cell in worksheet[letter]:
         cell.number_format = "@"
 
+# ---- Status column -------------------------------------------------------
+# Rows a scatter script adds are marked "New"; rows that were already in
+# the faculty member's file are "acknowledged" (or keep whatever status
+# they had). far_web_app shows an Acknowledge button for "New" rows.
+STATUS_COL = "Status"
+STATUS_NEW = "New"
+STATUS_ACK = "acknowledged"
+
+
+def mark_existing_status(df, col=STATUS_COL):
+    """Give rows already in a faculty file a status: missing -> acknowledged."""
+    if df is None:
+        return df
+    if col not in df.columns:
+        df[col] = STATUS_ACK
+    else:
+        df[col] = df[col].astype(object).where(df[col].notna() & (df[col].astype(str).str.strip() != ""), STATUS_ACK)
+    return df
+
+
+def finish_status(df, col=STATUS_COL):
+    """Rows with no status yet are new; put the status column last
+    (make_cv's Excel drop-downs are tied to column letters, so new columns
+    always go at the end)."""
+    if col not in df.columns:
+        df[col] = STATUS_NEW
+    else:
+        df[col] = df[col].astype(object).where(df[col].notna(), STATUS_NEW)
+    cols = [c for c in df.columns if c != col] + [col]
+    return df.loc[:, cols]
+
+
 # This to allow people to modify the Sponsor or Title for better formatting etc...
 def merge_keep_old_columns(df_new, df_old, cols_from_old=[]):
     # Join old columns onto new dataframe by index
@@ -77,7 +109,7 @@ def update_keep_old(df_new, df_old, cols_from_old=()):
     return merged
         
 
-def merge_and_dedup(dfs, ignore_cols=None, keep="first", keep_only_first_cols=False):
+def merge_and_dedup(dfs, ignore_cols=None, keep="first", keep_only_first_cols=False, status_col=None):
     """
     Combine an iterable/list of DataFrames by stacking rows and drop duplicates.
 
@@ -93,6 +125,13 @@ def merge_and_dedup(dfs, ignore_cols=None, keep="first", keep_only_first_cols=Fa
         If True, only keep columns that appear in the first non-empty dataframe
         from `dfs` (preserves their order). This is useful when later frames
         add extra columns you don't want included in the combined result.
+    status_col : str or None
+        Name of a status column (e.g. "Status"). It is ignored when finding
+        duplicates; each kept row takes the first non-missing status in its
+        group of duplicates (so a row already in the file keeps its status
+        even when the copy from the new report is the one kept), and rows
+        with no status at all become "New". Mark the existing file's rows
+        first with mark_existing_status.
 
     Returns
     -------
@@ -137,12 +176,23 @@ def merge_and_dedup(dfs, ignore_cols=None, keep="first", keep_only_first_cols=Fa
     # Optionally restrict to columns present in the first (non-empty) frame
     if keep_only_first_cols and len(frames) >= 1:
         first_cols = list(frames[0].columns)
+        if status_col and status_col in combined.columns and status_col not in first_cols:
+            first_cols.append(status_col)
         cols_to_keep = [c for c in first_cols if c in combined.columns]
         combined = combined.loc[:, cols_to_keep].copy()
 
     # Columns to use for duplicate detection
-    subset_cols = [c for c in combined.columns if c not in ignore_cols]
+    subset_cols = [c for c in combined.columns if c not in ignore_cols and c != status_col]
+
+    if status_col and len(combined) > 0:
+        if status_col not in combined.columns:
+            combined[status_col] = pd.NA
+        groups = combined.groupby(subset_cols, dropna=False, sort=False).ngroup()
+        combined[status_col] = combined[status_col].astype(object).groupby(groups).transform("first")
 
     deduped = combined.drop_duplicates(subset=subset_cols, keep=keep)
+
+    if status_col:
+        deduped = finish_status(deduped.copy(), status_col)
 
     return deduped

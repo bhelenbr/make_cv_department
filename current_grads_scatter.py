@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from make_cv.copy_with_timestamp import copy_with_timestamp
+from merge_df import mark_existing_status, finish_status, STATUS_COL
 
 pd.options.mode.chained_assignment = None  # default='warn'
 
@@ -68,9 +69,16 @@ for faculty_dir in faculty_path.iterdir():
 				backup_path = faculty_dir / backup_dir
 				copy_with_timestamp(filename, str(backup_path))
 				existing_data = pd.read_excel(filename, sheet_name="Data")
+				mark_existing_status(existing_data)
 				if 'Title' in existing_data.columns:
 					join_cols = ['Student Name', 'Current Program', 'Start Date']
-					entries = entries.merge(existing_data, on=join_cols, how='left', sort=False)
+					entries = entries.merge(existing_data.drop(columns=[STATUS_COL]), on=join_cols, how='left', sort=False)
+				# A student already in the file (same name and program) keeps their status
+				status_cols = ['Student Name', 'Current Program']
+				if all(c in existing_data.columns for c in status_cols):
+					old_status = existing_data.drop_duplicates(subset=status_cols)[status_cols + [STATUS_COL]]
+					entries = entries.drop(columns=[STATUS_COL], errors='ignore').merge(old_status, on=status_cols, how='left', sort=False)
+			entries = finish_status(entries)
 			with pd.ExcelWriter(filename,date_format='YYYY-MM-DD', datetime_format='YY-MM-DD') as writer:
 				entries.to_excel(writer,sheet_name='Data',index=False)
 			print(f'{entries.shape[0]} entries')

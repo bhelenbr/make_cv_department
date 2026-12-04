@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 from make_cv.copy_with_timestamp import copy_with_timestamp
-from merge_df import merge_and_dedup
+from merge_df import merge_and_dedup, mark_existing_status, STATUS_COL
 
 parser = argparse.ArgumentParser(description='This script scatters the thesis data to the faculty thesis files')
 parser.add_argument('file', help='the name of the file to scatter')
@@ -47,11 +47,11 @@ for faculty_dir in faculty_path.iterdir():
 				backup_path = faculty_dir / backup_dir
 				copy_with_timestamp(filename, str(backup_path))
 				excelFile = pd.read_excel(filename,sheet_name='Data')
-				existing_data = excelFile
+				existing_data = mark_existing_status(excelFile)
 			else:
 				existing_data = pd.DataFrame()
 
-			result = merge_and_dedup([existing_data, toAppend]).sort_values(by=['Year','Degree','Student'],ascending=[True,True,True])
+			result = merge_and_dedup([existing_data, toAppend], status_col=STATUS_COL).sort_values(by=['Year','Degree','Student'],ascending=[True,True,True])
 			with pd.ExcelWriter(filename) as writer:
 				result.to_excel(writer,sheet_name='Data',index=False)
 			print(f'Appended {result.shape[0] - existing_data.shape[0]}')

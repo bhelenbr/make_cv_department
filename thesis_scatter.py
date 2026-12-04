@@ -7,7 +7,7 @@ from pathlib import Path
 
 from make_cv.copy_with_timestamp import copy_with_timestamp
 from make_cv.stringprotect import abbreviate_name
-from merge_df import merge_and_dedup
+from merge_df import merge_and_dedup, mark_existing_status, STATUS_COL
 
 def modify_title_for_coadvising(row, faculty_abbrev):
 	a1 = row.get("Advisor 1")
@@ -92,11 +92,12 @@ for faculty_dir in faculty_path.iterdir():
 		backup_path = faculty_dir / backup_dir
 		copy_with_timestamp(filename, str(backup_path))
 		existing_data = pd.read_excel(filename, sheet_name='Data')
+		mark_existing_status(existing_data)
 	else:
 		existing_data = pd.DataFrame(columns=output_columns)
 
 	result = (
-		merge_and_dedup([existing_data, toAppend], ignore_cols=['Title','Comments','Start Date'])
+		merge_and_dedup([existing_data, toAppend], ignore_cols=['Title','Comments','Start Date'], status_col=STATUS_COL)
 		.sort_values(by=["Year", "Degree", "Student"])
 	)
 

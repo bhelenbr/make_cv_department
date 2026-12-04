@@ -16,7 +16,7 @@ from pathlib import Path
 
 from make_cv.stringprotect import abbreviate_name
 from make_cv.copy_with_timestamp import copy_with_timestamp
-from merge_df import update_keep_old
+from merge_df import update_keep_old, mark_existing_status, finish_status
 
 source = sys.argv[1]
 faculty_folder = sys.argv[2]
@@ -82,10 +82,12 @@ for faculty_dir in faculty_path.iterdir():
 			notes = excelFile.get("Notes", pd.DataFrame())
 			if "Proposal_ID" in df_old.columns:
 				df_old = df_old.set_index("Proposal_ID",drop=True)
-				# Update rows from the report, keep edited Sponsor/Title, and keep rows no longer in the report
-				merged = update_keep_old(entries,df_old,cols_from_old=["Sponsor", "Title"])
+				mark_existing_status(df_old)
+				# Update rows from the report, keep edited Sponsor/Title and the Status, and keep rows no longer in the report
+				merged = update_keep_old(entries,df_old,cols_from_old=["Sponsor", "Title", "Status"])
 			else:
 				merged = entries
+			merged = finish_status(merged)
 			try:
 				with pd.ExcelWriter(destination, engine="openpyxl", mode="w") as writer:
 					notes.to_excel(writer, sheet_name="Notes", index=False)
@@ -94,6 +96,7 @@ for faculty_dir in faculty_path.iterdir():
 				print("Could not write file: " + str(destination))
 			print(f'Appended {merged.shape[0]-df_old.shape[0]} grants')
 		else:
+			entries = finish_status(entries)
 			with pd.ExcelWriter(destination, engine="openpyxl", mode="w") as writer:
 				entries.to_excel(writer, sheet_name="Data",index=True)
 				notes = pd.DataFrame()
