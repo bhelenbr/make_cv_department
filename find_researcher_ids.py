@@ -347,8 +347,11 @@ def read_personal_data(path):
 
 
 def write_personal_data(path, updates):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = path.read_text() if path.is_file() else "# Personal data (IDs) for make_cv\n"
+    if path.is_file():
+        text = path.read_text() 
+    else:
+        return
+    
     for key, val in updates.items():
         line = f"{key} = {val}"
         pattern = re.compile(rf"(?im)^[ \t]*{key}[ \t]*=.*$")
@@ -440,8 +443,8 @@ def main():
     p.add_argument("--write", action="store_true", help="write IDs into each folder's personal_data.txt")
     p.add_argument("--min-confidence", choices=["high", "medium", "ambiguous"], default="high",
                    help="lowest confidence written with --write (default high)")
-    p.add_argument("--overwrite", action="store_true", help="replace existing IDs in personal_data.txt")
-    p.add_argument("--recheck", action="store_true", help="look up people even if they already have an ID")
+    p.add_argument("--overwrite", action="store_false", help="replace existing IDs in personal_data.txt")
+    p.add_argument("--recheck", action="store_false", help="look up people even if they already have an ID")
     args = p.parse_args()
 
     sources = [s.strip().lower() for s in args.sources.split(",") if s.strip()]
