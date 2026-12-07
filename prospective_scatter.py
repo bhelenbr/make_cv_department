@@ -26,6 +26,8 @@ emplid_file = Path("make_cv") / "PersonalData" / "personal_data.txt"
 df = pd.read_excel(source)
 df.fillna(value={"Staff": "", "Deposit": ""}, inplace=True)
 df["Deposit"] = (df["Deposit"] == "Deposit").astype(int)
+df["Admit"] = (df["Admit"] == "Admit").astype(int)
+df['Application Submitted'] = (df["Application Submitted"] == "Application Submitted").astype(int)
 df["Staff"] = df["Staff"].apply(
 	lambda x: abbreviate_name(x.split("-")[0].strip(),first_initial_only=True).lower() if "-" in x else abbreviate_name(x,first_initial_only=True).lower()
 )
@@ -36,6 +38,8 @@ table = (
 	df.groupby(["Staff ID", "Year"])
 	  .agg(
 		  Visits=("Person Last", "count"),
+		  Applications=("Application Submitted", "sum"),
+		  Admits=("Admit", "sum"),
 		  Deposits=("Deposit", "sum")
 	  )
 	  .reset_index()
@@ -66,16 +70,17 @@ for faculty_dir in faculty_path.iterdir():
 		print(f'Adding prospective visit data for {FacultyName}: ', end="")
 		entries = table[table['Staff ID'].astype(int) == employee_id]
 		if entries.shape[0] > 0:
-			entries = entries[["Year", "Visits", "Deposits"]]
+			entries = entries[["Year", "Visits", "Applications", "Admits", "Deposits"]]
 			filename = faculty_dir / "Service" / "prospective visit data.xlsx"
 			if filename.is_file():
 				backup_path = faculty_dir / backup_dir
 				copy_with_timestamp(filename, str(backup_path))
 				existing = pd.read_excel(filename)
-				existing = existing[["Year", "Visits", "Deposits"]]
+				cols = ["Year", "Visits", "Applications", "Admits", "Deposits"]
+				existing = existing[[c for c in cols if c in existing.columns]]
 				# Visits/Deposits are running totals: a re-run replaces that year's row
 				# with the new counts instead of adding a second row for the same year
-				result = merge_and_dedup([entries, existing], ignore_cols=["Visits", "Deposits"]).sort_values(by=["Year"])
+				result = merge_and_dedup([entries, existing], ignore_cols=["Visits", "Applications", "Admits", "Deposits"]).sort_values(by=["Year"])
 				print(f'Appended {result.shape[0] - existing.shape[0]}')
 			else:
 				result = entries.sort_values(by=["Year"])
