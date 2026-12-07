@@ -27,7 +27,7 @@ df = pd.read_excel(source)
 df.fillna(value={"Staff": "", "Deposit": ""}, inplace=True)
 df["Deposit"] = (df["Deposit"] == "Deposit").astype(int)
 df["Admit"] = (df["Admit"] == "Admit").astype(int)
-df['Application Submitted'] = (df["Application Submitted"] == "Application Submitted").astype(int)
+df['Application Submitted'] = (df["Application Submitted"] == "Applied").astype(int)
 df["Staff"] = df["Staff"].apply(
 	lambda x: abbreviate_name(x.split("-")[0].strip(),first_initial_only=True).lower() if "-" in x else abbreviate_name(x,first_initial_only=True).lower()
 )
