@@ -69,6 +69,7 @@ for faculty_dir in faculty_path.iterdir():
 				if "Month" in existing_data.columns:
 					existing_data = existing_data.sort_values(by=["Year", "Month"]).drop_duplicates(subset=["Year"], keep="last")
 					existing_data = existing_data.drop(columns=["Month"])
+				existing_data = existing_data[['Year'],['Count']]
 				# A re-run in the same year replaces that year's count with the new one
 				result = merge_and_dedup([toAppend, existing_data],ignore_cols=["Count"]).sort_values(by=['Year'],ascending=[True])
 				with pd.ExcelWriter(filename) as writer:

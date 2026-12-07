@@ -66,12 +66,13 @@ for faculty_dir in faculty_path.iterdir():
 		print(f'Adding prospective visit data for {FacultyName}: ', end="")
 		entries = table[table['Staff ID'].astype(int) == employee_id]
 		if entries.shape[0] > 0:
-
+			entries = entries[["Year", "Visits", "Deposits"]]
 			filename = faculty_dir / "Service" / "prospective visit data.xlsx"
 			if filename.is_file():
 				backup_path = faculty_dir / backup_dir
 				copy_with_timestamp(filename, str(backup_path))
 				existing = pd.read_excel(filename)
+				existing = existing[["Year", "Visits", "Deposits"]]
 				# Visits/Deposits are running totals: a re-run replaces that year's row
 				# with the new counts instead of adding a second row for the same year
 				result = merge_and_dedup([entries, existing], ignore_cols=["Visits", "Deposits"]).sort_values(by=["Year"])
